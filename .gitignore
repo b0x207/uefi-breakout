@@ -12,6 +12,7 @@
 !.gitattributes
 !.clangd
 !.gdbinit
+!.ignore
 
 # Finally, some source code
 !src/

@@ -1,0 +1,2 @@
+# To make various file search tools skip over the vendored contents
+gnu-efi
