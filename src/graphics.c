@@ -53,7 +53,7 @@ EFI_STATUS graphics_allocate_backing(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop) {
         EfiBootServicesData,
         sizeof(PixelBGR)
             * gop->Mode->Info->HorizontalResolution
-            * gop->Mode->Info->HorizontalResolution,
+            * gop->Mode->Info->VerticalResolution,
         &GRAPHICS_CONTEXT.back_fb
     );
     if (EFI_ERROR(status))
