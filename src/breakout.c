@@ -20,6 +20,7 @@ EFI_STATUS read_key(EFI_INPUT_KEY *key);
 EFI_STATUS check_key(EFI_INPUT_KEY *key, bool clear_on_exist);
 void main_loop();
 void EFIAPI timer_callback(EFI_EVENT event, void *context);
+bool ball_scored(bbox_t *ball, size_t width);
 
 static void init_sse();
 
@@ -71,6 +72,8 @@ void main_loop() {
     size_t paddle_offset = 50;
     float paddle_start_top = (float) height / 2 - (float) paddle_size / 2;
     int ball_color = COLOR_WHITE;
+    int left_score = 0;
+    int right_score = 0;
 
     EFI_TIME seed_time = get_time();
     seed_rand(seed_time.Second + seed_time.Minute);
@@ -161,15 +164,17 @@ void main_loop() {
         ball.left += vx;
         ball.top += vy;
 
-        int x_collision = 0;
-        int y_collision = 0;
+        if (ball_scored(&ball, width)) {
+            left_score += ball.left > ((float) width / 2);
+            right_score += ball.left < ((float) width / 2);
+            Print(L"Score! %d - %d\n", left_score, right_score);
+            // TODO: display scores
 
-        // Basic walls
-        if (ball.left + size >= width || ball.left <= 0) {
-            ball.left = ball.left <= 0 ? 0 : width - size;
-            vx *= -1;
+            ball.left = ((float) width / 2) - (ball.width / 2);
+            ball.top = ((float) height / 2) - (ball.height / 2);
         }
 
+        // Basic walls
         if (ball.top + size >= height || ball.top <= 0) {
             ball.top = ball.top <= 0 ? 0 : height - size;
             vy *= -1;
@@ -182,13 +187,12 @@ void main_loop() {
             (left_overlap & OVERLAP_X) && (left_overlap & OVERLAP_Y);
         unsigned int right_hit =
             (right_overlap & OVERLAP_X) && (right_overlap & OVERLAP_Y);
-        x_collision |= left_hit || right_hit;
-        y_collision |= left_hit || right_hit;
+        int collision = left_hit || right_hit;
 
-        if (x_collision)
+        if (collision) {
             vx *= -1;
-        if (y_collision)
             vy *= -1;
+        }
 
         status = graphics_present();
         if (EFI_ERROR(status))
@@ -355,4 +359,8 @@ float clamp_f(float min, float max, float value) {
     else if (value > max)
         value = max;
     return value;
+}
+
+bool ball_scored(bbox_t *ball, size_t width) {
+    return ball->left <= 0 || ball->left + ball->width >= width;
 }
