@@ -46,6 +46,7 @@ void sleep(uint64_t duration) {
         die(L"Failed to set main graphics timer duration!", status);
 
     WaitForSingleEvent(timer, 0);
+    uefi_call_wrapper(gBS->CloseEvent, 1, timer);
 }
 
 double get_delta(EFI_TIME *since, bool overwrite) {
