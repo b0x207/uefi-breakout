@@ -8,6 +8,7 @@
 
 #include "common.h"
 #include "graphics.h"
+#include "paddle.h"
 #include "rand.h"
 
 #define STATUS_N_SET 35
@@ -68,17 +69,33 @@ void main_loop() {
     size_t paddle_width = 30;
     size_t paddle_size = 100;
     size_t paddle_offset = 50;
+    float paddle_start_top = (float) height / 2 - (float) paddle_size / 2;
+    int ball_color = COLOR_WHITE;
 
     EFI_TIME seed_time = get_time();
     seed_rand(seed_time.Second + seed_time.Minute);
 
-    float x = (float) width / 2 - (float) size / 2;
-    float y = (float) height / 2 - (float) size / 2;
+    bbox_t ball = {
+        .left = (float) width / 2 - (float) size / 2,
+        .top = (float) height / 2 - (float) size / 2,
+        .width = size,
+        .height = size,
+    };
     float vx = (rand_next() > RAND_HALF ? -1 : 1) * 10;
     float vy = (rand_next() > RAND_HALF ? -1 : 1) * 10;
 
-    float paddle_left_y = (float) height / 2 - (float) paddle_size / 2;
-    float paddle_right_y = (float) height / 2 - (float) paddle_size / 2;
+    paddle_t paddle_left = paddle_new(
+        paddle_offset,
+        paddle_start_top,
+        paddle_width,
+        paddle_size
+    );
+    paddle_t paddle_right = paddle_new(
+        width - paddle_offset - paddle_width,
+        paddle_start_top,
+        paddle_width,
+        paddle_size
+    );
     int paddle_left_move = 0;
     int paddle_right_move = 0;
     float PADDLE_SPEED = 10.0;
@@ -114,44 +131,64 @@ void main_loop() {
             }
         }
 
-        paddle_left_y = clamp_f(
+        paddle_left.box.top = clamp_f(
             0, height - paddle_size,
-            paddle_left_y + paddle_left_move * PADDLE_SPEED
+            paddle_left.box.top + paddle_left_move * PADDLE_SPEED
         );
-        paddle_right_y = clamp_f(
+        paddle_right.box.top = clamp_f(
             0, height - paddle_size,
-            paddle_right_y + paddle_right_move * PADDLE_SPEED
+            paddle_right.box.top + paddle_right_move * PADDLE_SPEED
         );
 
         graphics_clear(COLOR_BLACK);
-        graphics_rect((size_t) x, (size_t) y, size, size, COLOR_WHITE);
+        graphics_rect((size_t) ball.left, (size_t) ball.top,
+                      (size_t) ball.width, (size_t) ball.height, ball_color);
         graphics_rect(
-            paddle_offset,
-            (size_t) paddle_left_y,
+            (size_t) paddle_left.box.left,
+            (size_t) paddle_left.box.top,
             paddle_width,
             paddle_size,
             COLOR_WHITE
         );
         graphics_rect(
-            width - paddle_offset - paddle_width,
-            (size_t) paddle_right_y,
+            (size_t) paddle_right.box.left,
+            (size_t) paddle_right.box.top,
             paddle_width,
             paddle_size,
             COLOR_WHITE
         );
 
-        x += vx;
-        y += vy;
+        ball.left += vx;
+        ball.top += vy;
 
-        if (x + size >= width || x <= 0) {
-            x = x <= 0 ? 0 : width - size;
+        int x_collision = 0;
+        int y_collision = 0;
+
+        // Basic walls
+        if (ball.left + size >= width || ball.left <= 0) {
+            ball.left = ball.left <= 0 ? 0 : width - size;
             vx *= -1;
         }
 
-        if (y + size >= height || y <= 0) {
-            y = y <= 0 ? 0 : height - size;
+        if (ball.top + size >= height || ball.top <= 0) {
+            ball.top = ball.top <= 0 ? 0 : height - size;
             vy *= -1;
         }
+
+        // Paddles
+        unsigned int left_overlap = overlaps(&ball, &paddle_left.box);
+        unsigned int right_overlap = overlaps(&ball, &paddle_right.box);
+        unsigned int left_hit =
+            (left_overlap & OVERLAP_X) && (left_overlap & OVERLAP_Y);
+        unsigned int right_hit =
+            (right_overlap & OVERLAP_X) && (right_overlap & OVERLAP_Y);
+        x_collision |= left_hit || right_hit;
+        y_collision |= left_hit || right_hit;
+
+        if (x_collision)
+            vx *= -1;
+        if (y_collision)
+            vy *= -1;
 
         status = graphics_present();
         if (EFI_ERROR(status))

@@ -2,7 +2,7 @@ BUILD_DIR ?= build
 RUNNER_DIR ?= $(BUILD_DIR)/qemu-runner
 EFI_PART_DIR ?= $(RUNNER_DIR)/efi-part
 
-SRCS := src/breakout.c src/graphics.c src/time.c src/rand.c
+SRCS := src/breakout.c src/graphics.c src/time.c src/rand.c src/paddle.c
 OBJS := $(addprefix $(BUILD_DIR)/,$(SRCS:%.c=%.o))
 
 # Allow overrides from environment variables or cli args with a preference for cli args
