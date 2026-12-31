@@ -95,4 +95,12 @@ void graphics_rect(
     uint32_t color
 );
 
+void graphics_text(
+    size_t x,
+    size_t y,
+    unsigned char *text,
+    unsigned int scale,
+    uint32_t color
+);
+
 #endif // GRAPHICS_H_

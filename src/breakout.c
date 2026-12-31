@@ -21,6 +21,7 @@ EFI_STATUS check_key(EFI_INPUT_KEY *key, bool clear_on_exist);
 void main_loop();
 void EFIAPI timer_callback(EFI_EVENT event, void *context);
 bool ball_scored(bbox_t *ball, size_t width);
+void draw_scores(int left, int right, size_t width, size_t height);
 
 static void init_sse();
 
@@ -144,6 +145,7 @@ void main_loop() {
         );
 
         graphics_clear(COLOR_BLACK);
+        draw_scores(left_score, right_score, width, height);
         graphics_rect((size_t) ball.left, (size_t) ball.top,
                       (size_t) ball.width, (size_t) ball.height, ball_color);
         graphics_rect(
@@ -363,4 +365,40 @@ float clamp_f(float min, float max, float value) {
 
 bool ball_scored(bbox_t *ball, size_t width) {
     return ball->left <= 0 || ball->left + ball->width >= width;
+}
+
+void draw_scores(int left, int right, size_t width, size_t height) {
+    size_t font_scale = 15;
+    size_t y = (height / 2) - (font.Height * font_scale / 2);
+    size_t left_x = (width / 4) - (font.Width * font_scale / 2);
+    size_t right_x = (3 * width / 4) - (font.Width * font_scale / 2);
+
+    uint32_t left_color = COLOR_WHITE;
+    uint32_t right_color = COLOR_WHITE;
+
+    char *scores[] = {
+        "0", "1", "2", "3", "4", "5", "6", "7", "8", "9",
+        "W", "L"
+    };
+
+    if (left < 0) left = 0;
+    if (right < 0) right = 0;
+
+    if (left > 9) {
+        left = 10;
+        right = 11;
+        left_color = COLOR_GREEN;
+        right_color = COLOR_RED;
+    }
+    if (right > 9) {
+        right = 10;
+        left = 11;
+        right_color = COLOR_GREEN;
+        left_color = COLOR_RED;
+    }
+
+    graphics_text(left_x, y, (unsigned char *) scores[left], font_scale,
+                  left_color);
+    graphics_text(right_x, y, (unsigned char *) scores[right], font_scale,
+                  right_color);
 }

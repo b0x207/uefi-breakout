@@ -3,10 +3,19 @@
 #include <efilib.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "common.h"
 #include "efiprot.h"
 #include "graphics.h"
+
+static int graphics_glyph(
+    unsigned char c,
+    size_t x,
+    size_t y,
+    unsigned int scale,
+    uint32_t color
+);
 
 GraphicsContext GRAPHICS_CONTEXT = { .gop = NULL, .back_fb = NULL };
 
@@ -140,4 +149,61 @@ void graphics_rect(
             graphics_set(i, j, color);
         }
     }
+}
+
+void graphics_text(
+    size_t x,
+    size_t y,
+    unsigned char *text,
+    unsigned int scale,
+    uint32_t color
+) {
+    size_t len = AsciiStrLen(text);
+
+    size_t offset = 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = text[i];
+        int advance = graphics_glyph(text[i], x + offset, y, scale, color);
+        if (advance < 0)
+            advance = font.Width;
+
+        offset += advance;
+    }
+}
+
+int graphics_glyph(
+    unsigned char c,
+    size_t x,
+    size_t y,
+    unsigned int scale,
+    uint32_t color
+) {
+    size_t idx;
+    for (idx = 0; idx < font.Chars; idx++) {
+        if (font.Index[idx] == c)
+            break;
+    }
+    if (idx == font.Chars) {
+        Print(L"Failed to find corresponding glyph for '%c'!\n", c);
+        return -1;
+    }
+
+    const size_t stride = (font.Width + 7) / 8;
+    const uint8_t *g = font.Bitmap + idx * font.Height * stride;
+
+    for (size_t row = 0; row < font.Height; row++) {
+        for (size_t col = 0; col < font.Width; col++) {
+            uint8_t byte = g[row * stride + (col / 8)];
+
+            // Since we are drawing from left to right, we must also select the
+            // bit starting from the MSB
+            uint8_t bitmask = 0x80 >> (col % 8);
+
+            if (byte & bitmask)
+                graphics_rect(x + col * scale, y + row * scale, scale, scale,
+                              color);
+        }
+    }
+
+    return font.Widths[idx] * scale;
 }

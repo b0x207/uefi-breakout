@@ -18,3 +18,7 @@
 !src/
 !src/*.c
 !src/*.h
+!fonts/
+!fonts/*.bdf
+!fonts/*.c
+!fonts/*.h
