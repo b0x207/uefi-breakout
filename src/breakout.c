@@ -67,9 +67,9 @@ EFI_STATUS EFIAPI efi_main(
 void main_loop() {
     size_t width = graphics_width();
     size_t height = graphics_height();
-    size_t size = 20;
+    size_t size = height * 0.03;
     size_t paddle_width = 30;
-    size_t paddle_size = 100;
+    size_t paddle_size = height * 0.2;
     size_t paddle_offset = 50;
     float paddle_start_top = (float) height / 2 - (float) paddle_size / 2;
     int ball_color = COLOR_WHITE;

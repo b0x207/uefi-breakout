@@ -30,16 +30,7 @@
       system: pkgs:
       let
         inherit (pkgs) lib stdenv fetchgit;
-      in
-      rec {
-        default = qemu-runner;
-
-        qemu-runner = pkgs.writeShellApplication {
-          name = "qemu-runner.sh";
-
-          text = "";
-        };
-
+      in {
         bdf2c = stdenv.mkDerivation (finalAttrs: {
           pname = "bdf2c";
           version = "4-unstable-2010-09-24";
