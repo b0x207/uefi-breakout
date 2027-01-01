@@ -3,20 +3,20 @@
 #include <efilib.h>
 
 #include "common.h"
+#include "time.h"
 
-EFI_TIME get_time() {
-    EFI_TIME t;
-    EFI_STATUS status = uefi_call_wrapper(gRT->GetTime, 2, &t, NULL);
+static uint64_t ticks_per_ms;
 
-    if (EFI_ERROR(status))
-        die(L"Failed to call GetTime!", status);
-
-    return t;
+uint64_t ticks_now() {
+    uint32_t lo, hi;
+    __asm__ volatile("rdtsc" : "=a"(lo), "=d"(hi));
+    return ((uint64_t) hi << 32) | lo;
 }
 
-void print_time() {
-    EFI_TIME time = get_time();
-    Print(L"%d:%d:%d\n", time.Hour, time.Minute, time.Second);
+void calibrate_tsc() {
+    uint64_t start = ticks_now();
+    sleep(1000);
+    ticks_per_ms = (ticks_now() - start) / 1000;
 }
 
 void sleep(uint64_t duration) {
@@ -49,18 +49,15 @@ void sleep(uint64_t duration) {
     uefi_call_wrapper(gBS->CloseEvent, 1, timer);
 }
 
-double get_delta(EFI_TIME *since, bool overwrite) {
+double get_delta(uint64_t *since, bool overwrite) {
     if (!since)
         die(L"Cannot call get_delta with NULL for since!", EFI_INVALID_PARAMETER);
 
-    EFI_TIME now = get_time();
-    double hours = (now.Hour - since->Hour) * 60.0 * 60.0 * 1000.0;
-    double minutes = (now.Minute - since->Minute) * 60.0 * 1000.0;
-    double seconds = (now.Second - since->Second) * 1000.0;
-    double milliseconds = (now.Nanosecond - since->Nanosecond) * 1000.0;
+    uint64_t now = ticks_now();
+    double ms = (double)(now - *since) / (double)ticks_per_ms;
 
     if (overwrite)
         *since = now;
 
-    return hours + minutes + seconds + milliseconds;
+    return ms;
 }

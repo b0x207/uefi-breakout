@@ -10,6 +10,7 @@
 #include "graphics.h"
 #include "paddle.h"
 #include "rand.h"
+#include "time.h"
 
 #define STATUS_N_SET 35
 #define STATUS_N_CLEAR 8
@@ -52,6 +53,10 @@ EFI_STATUS EFIAPI efi_main(
         graphics_height()
     );
 
+    Print(L"Calibrating the TSC...");
+    calibrate_tsc();
+    Print(L" done\n");
+
     main_loop();
 
     Print(L"Done!\n");
@@ -76,8 +81,7 @@ void main_loop() {
     int left_score = 0;
     int right_score = 0;
 
-    EFI_TIME seed_time = get_time();
-    seed_rand(seed_time.Second + seed_time.Minute);
+    seed_rand(ticks_now());
 
     bbox_t ball = {
         .left = (float) width / 2 - (float) size / 2,
@@ -85,8 +89,8 @@ void main_loop() {
         .width = size,
         .height = size,
     };
-    float vx = (rand_next() > RAND_HALF ? -1 : 1) * 10;
-    float vy = (rand_next() > RAND_HALF ? -1 : 1) * 10;
+    float vx = (rand_next() > RAND_HALF ? -1 : 1) * 7;
+    float vy = (rand_next() > RAND_HALF ? -1 : 1) * 7;
 
     paddle_t paddle_left = paddle_new(
         paddle_offset,
@@ -102,12 +106,21 @@ void main_loop() {
     );
     int paddle_left_move = 0;
     int paddle_right_move = 0;
-    float PADDLE_SPEED = 10.0;
+    float PADDLE_SPEED = (float) height / 100;
 
     EFI_STATUS status;
     EFI_INPUT_KEY key;
 
+    uint64_t last_tick = ticks_now();
+    uint64_t frames = 0;
+    double fps_accum = 0;
+    int fps = 60;
+
     while (1) {
+        double dt = (float) (get_delta(&last_tick, false) / 16.6667);
+        frames++;
+        fps_accum += get_delta(&last_tick, true);
+
         status = check_key(&key, true);
         if (status != EFI_NOT_READY && EFI_ERROR(status))
             die(L"Failed to check key state!", status);
@@ -137,15 +150,24 @@ void main_loop() {
 
         paddle_left.box.top = clamp_f(
             0, height - paddle_size,
-            paddle_left.box.top + paddle_left_move * PADDLE_SPEED
+            paddle_left.box.top + (float) paddle_left_move * PADDLE_SPEED * dt
         );
         paddle_right.box.top = clamp_f(
             0, height - paddle_size,
-            paddle_right.box.top + paddle_right_move * PADDLE_SPEED
+            paddle_right.box.top + (float) paddle_right_move * PADDLE_SPEED * dt
         );
 
         graphics_clear(COLOR_BLACK);
         draw_scores(left_score, right_score, width, height);
+        if (fps_accum >= 500.0) {
+            fps = (int)(frames * 1000.0 / fps_accum);
+            frames = 0;
+            fps_accum = 0.0;
+        }
+        unsigned char msg[16];
+        AsciiSPrint(msg, sizeof(msg), (const CHAR8*) "FPS: %d", fps);
+        graphics_text(0, 0, msg, 1, COLOR_GREEN);
+
         graphics_rect((size_t) ball.left, (size_t) ball.top,
                       (size_t) ball.width, (size_t) ball.height, ball_color);
         graphics_rect(
@@ -163,8 +185,8 @@ void main_loop() {
             COLOR_WHITE
         );
 
-        ball.left += vx;
-        ball.top += vy;
+        ball.left += vx * dt;
+        ball.top += vy * dt;
 
         if (ball_scored(&ball, width)) {
             left_score += ball.left > ((float) width / 2);
@@ -200,7 +222,9 @@ void main_loop() {
         if (EFI_ERROR(status))
             die(L"Fatal error! Could not present frame!", status);
 
-        sleep(16);
+        uint64_t time = get_delta(&last_tick, false);
+        if (time - last_tick < 17)
+            sleep(time - last_tick);
     }
 }
 
