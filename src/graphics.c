@@ -17,7 +17,16 @@ static int graphics_glyph(
     uint32_t color
 );
 
-GraphicsContext GRAPHICS_CONTEXT = { .gop = NULL, .back_fb = NULL };
+/**
+ * Sets the pixel located at (x, y) to the specified value
+ */
+static inline void graphics_set(size_t x, size_t y, uint32_t pixel);
+
+GraphicsContext GRAPHICS_CONTEXT = {
+    .gop = NULL,
+    .back_fb = NULL,
+    .stride = 0
+};
 
 EFI_STATUS graphics_acquire(EFI_GRAPHICS_OUTPUT_PROTOCOL **gop) {
     EFI_STATUS status;
@@ -74,6 +83,9 @@ EFI_STATUS graphics_allocate_backing(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop) {
 void graphics_set_context(EFI_GRAPHICS_OUTPUT_PROTOCOL *gop) {
     GRAPHICS_CONTEXT.gop = gop;
     GRAPHICS_CONTEXT.fb = gop->Mode->FrameBufferBase;
+    GRAPHICS_CONTEXT.stride = gop->Mode->Info->PixelsPerScanLine;
+    GRAPHICS_CONTEXT.width = gop->Mode->Info->HorizontalResolution;
+    GRAPHICS_CONTEXT.height = gop->Mode->Info->VerticalResolution;
 
     if (gop->Mode->Info->PixelFormat != PixelBlueGreenRedReserved8BitPerColor)
         die_statusless(
@@ -97,8 +109,8 @@ EFI_STATUS graphics_present() {
         EfiBltBufferToVideo,
         0, 0, // The whole thing. If needed, implement damage tracking instead.
         0, 0,
-        GRAPHICS_CONTEXT.gop->Mode->Info->HorizontalResolution,
-        GRAPHICS_CONTEXT.gop->Mode->Info->VerticalResolution,
+        GRAPHICS_CONTEXT.width,
+        GRAPHICS_CONTEXT.height,
         0
     );
 
@@ -119,22 +131,18 @@ size_t graphics_height() {
     return GRAPHICS_CONTEXT.gop->Mode->Info->VerticalResolution;
 }
 
-void graphics_set(size_t x, size_t y, uint32_t pixel) {
-    if (!graphics_context_valid())
-        die_statusless(L"Invalid/missing graphics context");
-
-    uint32_t *p = (uint32_t*) GRAPHICS_CONTEXT.back_fb
-                   + y * GRAPHICS_CONTEXT.gop->Mode->Info->PixelsPerScanLine
+static inline void graphics_set(size_t x, size_t y, uint32_t pixel) {
+    uint32_t *p = (uint32_t *) GRAPHICS_CONTEXT.back_fb
+                   + y * GRAPHICS_CONTEXT.stride
                    + x;
     *p = pixel;
 }
 
 void graphics_clear(uint32_t color) {
-    for (size_t x = 0; x < graphics_width(); x++) {
-        for (size_t y = 0; y < graphics_height(); y++) {
-            graphics_set(x, y, color);
-        }
-    }
+    uint32_t *p = (uint32_t *) GRAPHICS_CONTEXT.back_fb;
+    size_t n = graphics_width() * graphics_height();
+    for (size_t i = 0; i < n; i++)
+        p[i] = color;
 }
 
 void graphics_rect(

@@ -24,6 +24,9 @@ typedef struct {
     EFI_GRAPHICS_OUTPUT_PROTOCOL *gop;
     EFI_PHYSICAL_ADDRESS fb;
     PixelBGR* back_fb;
+    UINT32 stride;
+    UINT32 width;
+    UINT32 height;
 } GraphicsContext;
 
 // Since x86 is little endian, the binary format is rRGB for BGR 8-bit
@@ -80,11 +83,6 @@ EFI_STATUS graphics_present();
 
 size_t graphics_width();
 size_t graphics_height();
-
-/**
- * Sets the pixel located at (x, y) to the specified value
- */
-void graphics_set(size_t x, size_t y, uint32_t pixel);
 
 void graphics_clear(uint32_t color);
 void graphics_rect(

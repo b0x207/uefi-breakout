@@ -191,8 +191,6 @@ void main_loop() {
         if (ball_scored(&ball, width)) {
             left_score += ball.left > ((float) width / 2);
             right_score += ball.left < ((float) width / 2);
-            Print(L"Score! %d - %d\n", left_score, right_score);
-            // TODO: display scores
 
             ball.left = ((float) width / 2) - (ball.width / 2);
             ball.top = ((float) height / 2) - (ball.height / 2);

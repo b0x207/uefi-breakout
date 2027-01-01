@@ -8,8 +8,7 @@ OBJS := $(addprefix $(BUILD_DIR)/,$(SRCS:%.c=%.o))
 # Allow overrides from environment variables or cli args with a preference for cli args
 OVMF_ROOT ?= /usr/share/OVMF
 
-# Always build for a generic x86_64 platform with no ISA extensions
-TARGET_CFLAGS := -march=x86-64 -mtune=generic
+TARGET_CFLAGS := -march=x86-64-v2 -mtune=haswell -O2
 
 QEMU_FLAGS ?=
 CFLAGS := -Ignu-efi/inc -fpic -ffreestanding -fno-stack-protector -fno-stack-check -fshort-wchar \
@@ -60,7 +59,7 @@ run: $(EFI_PART_DIR)/BREAKOUT/breakout.efi $(BUILD_DIR)/breakout.debug
 	  -hdb fat:rw:$(EFI_PART_DIR) \
 	  -m 2048 \
 	  -enable-kvm \
-	  -machine q35 -cpu qemu64 \
+	  -machine q35 -cpu Haswell-v1 \
 	  -no-reboot \
 	  -serial stdio \
 	  -display gtk,zoom-to-fit=on $(QEMU_FLAGS)

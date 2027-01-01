@@ -12,9 +12,3 @@ Reboot your computer into a fun game of breakout launched directly from UEFI.
 
 - [The Intel Software Developer Manual](https://www.intel.com/content/www/us/en/developer/articles/technical/intel-sdm.html)
 - [The UEFI 2.11 Specification](https://uefi.org/specifications)
-
-## To Do
-
-- [ ] Test QEMU builds on FHS system.
-- [ ] Mouse support
-- [ ] Consider swapping frame buffers to allow damage tracking (if performance requires it)
