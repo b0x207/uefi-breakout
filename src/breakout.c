@@ -11,6 +11,7 @@
 #include "paddle.h"
 #include "rand.h"
 #include "time.h"
+#include "x86_64/efibind.h"
 
 #define STATUS_N_SET 35
 #define STATUS_N_CLEAR 8
@@ -73,17 +74,19 @@ EFI_STATUS EFIAPI efi_main(
 
     main_loop();
 
-    Print(L"Done!\n");
-
     EFI_INPUT_KEY key;
     status = read_key(&key);
     if (EFI_ERROR(status))
         die(L"Failed to read key!", status);
 
+    uefi_call_wrapper(gRT->ResetSystem, 4, EfiResetWarm, 0, NULL);
+
     return EFI_SUCCESS;
 }
 
 void main_loop() {
+    int BALL_SPEED = 7;
+    int BALL_MIN = 5;
     size_t width = graphics_width();
     size_t height = graphics_height();
     size_t size = height * 0.03;
@@ -102,8 +105,8 @@ void main_loop() {
         .width = size,
         .height = size,
     };
-    float vx = (rand_next() > RAND_HALF ? -1 : 1) * 7;
-    float vy = (rand_next() > RAND_HALF ? -1 : 1) * 7;
+    float vx = rand_range(-BALL_SPEED, BALL_SPEED, BALL_MIN, -BALL_MIN);
+    float vy = rand_range(-BALL_SPEED, BALL_SPEED, BALL_MIN, -BALL_MIN);
 
     paddle_t paddle_left = paddle_new(
         paddle_offset,
@@ -128,7 +131,7 @@ void main_loop() {
     double fps_accum = 0;
     int fps = 60;
 
-    while (1) {
+    while (left_score < 10 && right_score < 10) {
         double dt = (float) (get_delta(&last_tick, false) / 16.6667);
         frames++;
         fps_accum += get_delta(&last_tick, true);
@@ -159,6 +162,9 @@ void main_loop() {
 
             ball.left = ((float) width / 2) - (ball.width / 2);
             ball.top = ((float) height / 2) - (ball.height / 2);
+
+            vx = rand_range(-BALL_SPEED, BALL_SPEED, BALL_MIN, -BALL_MIN);
+            vy = rand_range(-BALL_SPEED, BALL_SPEED, BALL_MIN, -BALL_MIN);
         }
 
         // Basic walls
@@ -189,6 +195,24 @@ void main_loop() {
         if (time - last_tick < 17)
             sleep(time - last_tick);
     }
+
+    // Do a final render for the win/lose scores
+    render(
+        &left_score, &right_score,
+        width, height,
+        &ball, &paddle_left, &paddle_right,
+        &fps_accum, &fps, &frames
+    );
+
+    unsigned char restart_msg[] = "Play again? Press any key to restart";
+    graphics_text(
+        (width / 2) - (font.Width * 2 * sizeof(restart_msg) / 2),
+        height - font.Height * 2,
+        restart_msg,
+        2,
+        COLOR_LIGHT_BLUE
+    );
+    graphics_present();
 }
 
 void handle_movement(int *left, int *right) {

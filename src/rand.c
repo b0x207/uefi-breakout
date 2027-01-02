@@ -41,11 +41,23 @@ static uint64_t xoshiro256ss(Xoshiro256ssState* state) {
 
 void seed_rand(uint64_t seed) {
     STATE.s[0] = splitmix64(seed);
-    STATE.s[1] = splitmix64(seed);
-    STATE.s[2] = splitmix64(seed);
-    STATE.s[3] = splitmix64(seed);
+    STATE.s[1] = splitmix64(seed + 1);
+    STATE.s[2] = splitmix64(seed + 2);
+    STATE.s[3] = splitmix64(seed + 3);
 }
 
 uint64_t rand_next() {
     return xoshiro256ss(&STATE);
+}
+
+int rand_range(int min, int max, int exclude_lower, int exclude_upper) {
+    if (min >= max)
+        return min;
+
+    const uint64_t span = (uint64_t) max - (uint64_t) min + 1;
+    int result = (int) (min + (rand_next() % span));
+
+    if (result > exclude_lower && result < exclude_upper)
+        result = (rand_next() > RAND_HALF) ? exclude_upper : exclude_lower;
+    return result;
 }

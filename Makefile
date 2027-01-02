@@ -63,7 +63,6 @@ run: $(EFI_PART_DIR)/BREAKOUT/breakout.efi $(BUILD_DIR)/breakout.debug
 	  -m 2048 \
 	  -enable-kvm \
 	  -machine q35 -cpu Haswell-v1 \
-	  -no-reboot \
 	  -serial stdio \
 	  -display gtk,zoom-to-fit=on $(QEMU_FLAGS)
 

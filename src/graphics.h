@@ -34,6 +34,7 @@ typedef struct {
 #define COLOR_WHITE 0x00FFFFFF
 #define COLOR_RED 0x00FF0000
 #define COLOR_BLUE 0x000000FF
+#define COLOR_LIGHT_BLUE 0x0030AAD3
 #define COLOR_GREEN 0x0000FF00
 
 /**

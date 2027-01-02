@@ -11,6 +11,8 @@
  */
 uint64_t rand_next();
 
+int rand_range(int min, int max, int exclude_lower, int exclude_upper);
+
 void seed_rand(uint64_t seed);
 
 #endif // RAND_H_
