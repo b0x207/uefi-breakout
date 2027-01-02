@@ -10,6 +10,9 @@ OVMF_ROOT ?= /usr/share/OVMF
 
 TARGET_CFLAGS := -march=x86-64-v2 -mtune=haswell -O2
 
+# To enable an FPS display, specify `-DENABLE_FPS_DISPLAY=1`
+ENABLE_FEATURES ?=
+
 QEMU_FLAGS ?=
 CFLAGS := -Ignu-efi/inc -fpic -ffreestanding -fno-stack-protector -fno-stack-check -fshort-wchar \
 		  -mno-red-zone -maccumulate-outgoing-args -std=c11 $(TARGET_CFLAGS)

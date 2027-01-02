@@ -7,6 +7,8 @@
 #include "../fonts/10x20.h"
 #include "time.h"
 
+#define BALL_COLOR COLOR_WHITE
+
 void hcf();
 void die(const wchar_t *msg, EFI_STATUS status);
 void die_statusless(const wchar_t *msg);

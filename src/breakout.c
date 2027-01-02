@@ -24,6 +24,20 @@ void EFIAPI timer_callback(EFI_EVENT event, void *context);
 bool ball_scored(bbox_t *ball, size_t width);
 void draw_scores(int left, int right, size_t width, size_t height);
 
+void handle_movement(int *left, int *right);
+void render(
+    int *left_score,
+    int *right_score,
+    size_t width,
+    size_t height,
+    bbox_t *ball,
+    paddle_t *paddle_left,
+    paddle_t *paddle_right,
+    double *fps_accum,
+    int *fps,
+    uint64_t *frames
+);
+
 static void init_sse();
 
 EFI_STATUS EFIAPI efi_main(
@@ -77,7 +91,6 @@ void main_loop() {
     size_t paddle_size = height * 0.2;
     size_t paddle_offset = 50;
     float paddle_start_top = (float) height / 2 - (float) paddle_size / 2;
-    int ball_color = COLOR_WHITE;
     int left_score = 0;
     int right_score = 0;
 
@@ -109,7 +122,6 @@ void main_loop() {
     float PADDLE_SPEED = (float) height / 100;
 
     EFI_STATUS status;
-    EFI_INPUT_KEY key;
 
     uint64_t last_tick = ticks_now();
     uint64_t frames = 0;
@@ -121,33 +133,7 @@ void main_loop() {
         frames++;
         fps_accum += get_delta(&last_tick, true);
 
-        status = check_key(&key, true);
-        if (status != EFI_NOT_READY && EFI_ERROR(status))
-            die(L"Failed to check key state!", status);
-
-        if (status != EFI_NOT_READY) {
-            switch (key.UnicodeChar) {
-                case L'q':
-                    paddle_left_move = -1;
-                    break;
-                case L'e':
-                    paddle_left_move = 1;
-                    break;
-                case L'w':
-                    paddle_left_move = 0;
-                    break;
-                case L'i':
-                    paddle_right_move = -1;
-                    break;
-                case L'p':
-                    paddle_right_move = 1;
-                    break;
-                case L'o':
-                    paddle_right_move = 0;
-                    break;
-            }
-        }
-
+        handle_movement(&paddle_left_move, &paddle_right_move);
         paddle_left.box.top = clamp_f(
             0, height - paddle_size,
             paddle_left.box.top + (float) paddle_left_move * PADDLE_SPEED * dt
@@ -157,32 +143,11 @@ void main_loop() {
             paddle_right.box.top + (float) paddle_right_move * PADDLE_SPEED * dt
         );
 
-        graphics_clear(COLOR_BLACK);
-        draw_scores(left_score, right_score, width, height);
-        if (fps_accum >= 500.0) {
-            fps = (int)(frames * 1000.0 / fps_accum);
-            frames = 0;
-            fps_accum = 0.0;
-        }
-        unsigned char msg[16];
-        AsciiSPrint(msg, sizeof(msg), (const CHAR8*) "FPS: %d", fps);
-        graphics_text(0, 0, msg, 1, COLOR_GREEN);
-
-        graphics_rect((size_t) ball.left, (size_t) ball.top,
-                      (size_t) ball.width, (size_t) ball.height, ball_color);
-        graphics_rect(
-            (size_t) paddle_left.box.left,
-            (size_t) paddle_left.box.top,
-            paddle_width,
-            paddle_size,
-            COLOR_WHITE
-        );
-        graphics_rect(
-            (size_t) paddle_right.box.left,
-            (size_t) paddle_right.box.top,
-            paddle_width,
-            paddle_size,
-            COLOR_WHITE
+        render(
+            &left_score, &right_score,
+            width, height,
+            &ball, &paddle_left, &paddle_right,
+            &fps_accum, &fps, &frames
         );
 
         ball.left += vx * dt;
@@ -224,6 +189,80 @@ void main_loop() {
         if (time - last_tick < 17)
             sleep(time - last_tick);
     }
+}
+
+void handle_movement(int *left, int *right) {
+    EFI_INPUT_KEY key;
+    EFI_STATUS status = check_key(&key, true);
+    if (status != EFI_NOT_READY && EFI_ERROR(status))
+        die(L"Failed to check key state!", status);
+
+    if (status != EFI_NOT_READY) {
+        switch (key.UnicodeChar) {
+            case L'q':
+                *left = -1;
+                break;
+            case L'e':
+                *left = 1;
+                break;
+            case L'w':
+                *left = 0;
+                break;
+            case L'i':
+                *right = -1;
+                break;
+            case L'p':
+                *right = 1;
+                break;
+            case L'o':
+                *right = 0;
+                break;
+        }
+    }
+}
+
+void render(
+    int *left_score,
+    int *right_score,
+    size_t width,
+    size_t height,
+    bbox_t *ball,
+    paddle_t *paddle_left,
+    paddle_t *paddle_right,
+    double *fps_accum,
+    int *fps,
+    uint64_t *frames
+) {
+    graphics_clear(COLOR_BLACK);
+    draw_scores(*left_score, *right_score, width, height);
+    if (*fps_accum >= 500.0) {
+        *fps = (int)(*frames * 1000.0 / *fps_accum);
+        *frames = 0;
+        *fps_accum = 0.0;
+    }
+
+#ifdef ENABLE_FPS_DISPLAY
+    unsigned char msg[16];
+    AsciiSPrint(msg, sizeof(msg), (const CHAR8*) "FPS: %d", *fps);
+    graphics_text(0, 0, msg, 1, COLOR_GREEN);
+#endif
+
+    graphics_rect((size_t) ball->left, (size_t) ball->top,
+                  (size_t) ball->width, (size_t) ball->height, BALL_COLOR);
+    graphics_rect(
+        (size_t) paddle_left->box.left,
+        (size_t) paddle_left->box.top,
+        paddle_left->box.width,
+        paddle_left->box.height,
+        COLOR_WHITE
+    );
+    graphics_rect(
+        (size_t) paddle_right->box.left,
+        (size_t) paddle_right->box.top,
+        paddle_right->box.width,
+        paddle_right->box.height,
+        COLOR_WHITE
+    );
 }
 
 static void init_sse() {
@@ -411,8 +450,7 @@ void draw_scores(int left, int right, size_t width, size_t height) {
         right = 11;
         left_color = COLOR_GREEN;
         right_color = COLOR_RED;
-    }
-    if (right > 9) {
+    } else if (right > 9) {
         right = 10;
         left = 11;
         right_color = COLOR_GREEN;
